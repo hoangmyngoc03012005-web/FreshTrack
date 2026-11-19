@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api, ApiError } from "../../lib/api";
-import { formatDate, formatDateTime, todayInVietnam } from "../../lib/format";
+import { formatDate, formatDateTime, todayInVietnam, personName } from "../../lib/format";
 import type { Plan, Readiness } from "../../lib/types";
+import { IconTile } from "../Icon";
 
 type Props = { plan: Plan; canConfirm: boolean; latestKey: unknown[] };
 
@@ -16,7 +17,7 @@ function Confirmed({ plan }: { plan: Plan }) {
         <div>
           <p className="font-semibold text-emerald-900"><span aria-hidden="true">✓ </span>Đã chốt phương án {plan.plan_id} cho ca ngày {formatDate(confirmation.shift_date)}</p>
           <p className="mt-1 text-sm text-emerald-900">
-            Chốt lúc {formatDateTime(confirmation.confirmed_at)} bởi {confirmation.confirmed_by}. Đã tạo {confirmation.trips.length} chuyến:{" "}
+            Chốt lúc {formatDateTime(confirmation.confirmed_at)} bởi {personName(confirmation.confirmed_by)}. Đã tạo {confirmation.trips.length} chuyến:{" "}
             {confirmation.trips.map((t) => t.trip_code).join(", ")}. Phương án đã khóa, không thể sửa.
           </p>
         </div>
@@ -75,10 +76,10 @@ export default function ConfirmPanel({ plan, canConfirm, latestKey }: Props) {
   const vehicles = plan.routes.map((r) => r.vehicle_code);
 
   return (
-    <section className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-      <h2 className="text-base font-semibold text-slate-900">Chốt phương án và tạo chuyến giao hàng</h2>
+    <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <h2 className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="lock" size="sm" />Chốt phương án và tạo chuyến giao hàng</h2>
       <p className="mt-1 text-sm text-slate-500">
-        Mỗi tuyến tạo một chuyến có mã riêng, gắn với đúng một xe. Mỗi xe tối đa 1 chuyến trong một ca (BRULE01). Sau khi chốt, phương án bị khóa.
+        Mỗi tuyến tạo một chuyến có mã riêng, gắn với đúng một xe. Mỗi xe tối đa 1 chuyến trong một ca. Sau khi chốt, phương án bị khóa.
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-4">
         <div>

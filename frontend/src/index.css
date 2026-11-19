@@ -8,6 +8,12 @@
   --color-navy-700: #1b4361;
 }
 
+/* Slightly larger type everywhere (16 px -> 17 px): every rem-based size and spacing grows evenly, so the hierarchy
+   between titles, body text and captions is kept. Breakpoints are not affected (media queries use the browser's 16 px). */
+html {
+  font-size: 106.25%;
+}
+
 body {
   @apply bg-slate-100 text-slate-800 antialiased;
 }

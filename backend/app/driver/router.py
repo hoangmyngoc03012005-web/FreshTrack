@@ -12,11 +12,12 @@ Approved scope (Step 11.3):
 Permissions (BRD Table 18): F2 "Xem chuyến của mình" and F5 "Nhận thông báo & Xác nhận đã nhận",
 which only the Driver role has.
 """
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.alerts import service as alert_service
@@ -25,7 +26,7 @@ from app.auth.deps import require
 from app.auth.models import User
 from app.auth.permissions import Function, Level
 from app.db import get_db
-from app.routing.models import Trip, TripDriver
+from app.routing.models import Trip, TripDriver, TripProgress
 from app.routing.presenter import as_utc, trip_out
 from app.routing.schemas import TripOut
 
@@ -67,6 +68,53 @@ def my_trip(trip_code: str, user: User = Depends(own_trips), db: Session = Depen
     if assignment is None or assignment.driver_user_id != user.user_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_YOURS)
     return trip_out(db, db.get(Trip, trip_code))
+
+
+# --- Trip progress (Step 13): Đã chốt -> Đang giao -> Hoàn thành, by the assigned driver only ------------
+# A trip of another driver, or without a driver, answers 404 like the views above (its existence is not
+# revealed). A step out of order answers 409. The database triggers (migrations.py) enforce the same rules.
+
+
+def _assigned_trip(db: Session, trip_code: str, user: User) -> Trip:
+    assignment = db.get(TripDriver, trip_code)
+    if assignment is None or assignment.driver_user_id != user.user_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_YOURS)
+    return db.get(Trip, trip_code)
+
+
+@router.post("/trips/{trip_code}/start", response_model=TripOut)
+def start_trip(trip_code: str, user: User = Depends(own_trips), db: Session = Depends(get_db)) -> TripOut:
+    trip = _assigned_trip(db, trip_code, user)
+    progress = db.get(TripProgress, trip_code)
+    if progress is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Chuyến đã hoàn thành, không thể bắt đầu lại."
+                            if progress.completed_at else "Chuyến đã được bắt đầu (Đang giao).")
+    db.add(TripProgress(trip_code=trip_code, started_at=datetime.now(UTC), started_by=user.user_id))
+    try:
+        db.commit()
+    except IntegrityError:  # started at the same moment by another request: only the first one is stored
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Chuyến đã được bắt đầu (Đang giao).") from None
+    return trip_out(db, trip)
+
+
+@router.post("/trips/{trip_code}/complete", response_model=TripOut)
+def complete_trip(trip_code: str, user: User = Depends(own_trips), db: Session = Depends(get_db)) -> TripOut:
+    trip = _assigned_trip(db, trip_code, user)
+    progress = db.get(TripProgress, trip_code)
+    if progress is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Chuyến chưa bắt đầu, phải bấm “Bắt đầu chuyến” trước khi hoàn thành.")
+    if progress.completed_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Chuyến đã hoàn thành.")
+    # Conditional update: of two simultaneous requests only one finds the trip not yet completed.
+    done = db.execute(update(TripProgress).where(TripProgress.trip_code == trip_code, TripProgress.completed_at.is_(None))
+                      .values(completed_at=datetime.now(UTC), completed_by=user.user_id))
+    if done.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Chuyến đã hoàn thành.")
+    db.commit()
+    db.expire_all()
+    return trip_out(db, trip)
 
 
 def _notification(alert: Alert) -> DriverNotificationOut:

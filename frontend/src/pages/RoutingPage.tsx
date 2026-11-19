@@ -7,16 +7,17 @@ import ConfirmPanel from "../components/routing/ConfirmPanel";
 import RouteMap from "../components/routing/RouteMap";
 import VersionsPanel from "../components/routing/VersionsPanel";
 import { api, ApiError } from "../lib/api";
-import { formatDateTime, formatDuration, formatKg, formatKm, formatMinutes, formatSeconds } from "../lib/format";
+import { formatDateTime, formatDuration, formatKg, formatKm, formatMinutes, personName } from "../lib/format";
 import { levelOf, useSession } from "../lib/session";
 import type { Plan, PlanRoute } from "../lib/types";
+import Icon, { IconTile, PageHeading, type IconName } from "../components/Icon";
 
 const LATEST_KEY = ["routing", "latest"];
 
-function SummaryCard({ label, value, detail }: { label: string; value: ReactNode; detail: ReactNode }) {
+function SummaryCard({ label, value, detail, icon }: { label: string; value: ReactNode; detail: ReactNode; icon: IconName }) {
   return (
-    <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-      <p className="text-sm text-slate-500">{label}</p>
+    <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <p className="flex items-center justify-between gap-3 text-sm text-slate-500">{label}<IconTile name={icon} size="sm" /></p>
       <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
       <p className="mt-1 text-sm text-slate-500">{detail}</p>
     </div>
@@ -107,19 +108,19 @@ export default function RoutingPage() {
   const toggle = (routeId: string) => setSelected((current) => (current === routeId ? null : routeId));
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto max-w-360 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Lập tuyến vận chuyển</h1>
-          <p className="mt-1 text-sm text-slate-500">Tối ưu tuyến giao hàng theo CVRP từ dữ liệu kho, cửa hàng, nhu cầu và phương tiện hiện có.</p>
-        </div>
+        <PageHeading icon="route" title={<>Lập tuyến vận chuyển</>}>
+          Tối ưu tuyến giao hàng từ dữ liệu kho, cửa hàng, nhu cầu và phương tiện hiện có.
+        </PageHeading>
         {canOptimise && (
           <button
             type="button"
             disabled={optimise.isPending}
             onClick={() => { setError(null); optimise.mutate(); }}
-            className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60"
           >
+            <Icon name="route" className="size-4" />
             {optimise.isPending ? `Đang tối ưu (tối đa ${plan?.method.time_limit_seconds ?? 10} giây)...` : "Tối ưu tuyến"}
           </button>
         )}
@@ -144,52 +145,43 @@ export default function RoutingPage() {
       {plan && (
         <>
           <p className="text-sm text-slate-500">
-            Phương án <span className="font-semibold text-slate-800">{plan.plan_id}</span> · lập lúc {formatDateTime(plan.created_at)} bởi {plan.created_by} ·
-            thời gian giải {formatSeconds(plan.solver_seconds)} · trạng thái{" "}
+            Phương án <span className="font-semibold text-slate-800">{plan.plan_id}</span> · lập lúc {formatDateTime(plan.created_at)} bởi {personName(plan.created_by)} ·
+            trạng thái{" "}
             <span className="font-medium text-slate-700">{plan.confirmation ? "đã chốt" : "đề xuất, chưa chốt"}</span> ·
             phiên bản hiệu lực <span className="font-medium text-slate-700">{plan.adjusted ? "Đã điều chỉnh" : "Đề xuất gốc"}</span>
           </p>
 
-          <ConfirmPanel plan={plan} canConfirm={canOptimise} latestKey={LATEST_KEY} />
-
-          {/* FR04: only the Coordinator (F2 "Sửa") adjusts; every role allowed on this page compares the versions. */}
-          {canOptimise && <AdjustmentPanel key={plan.plan_id} plan={plan} latestKey={LATEST_KEY} />}
-          <VersionsPanel planId={plan.plan_id} warehouse={plan.warehouse.code} />
-
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCard
-              label="Số tuyến"
+              label="Số tuyến" icon="route"
               value={plan.routes.length}
               detail={plan.unused_vehicles.length ? `Không dùng: ${plan.unused_vehicles.join(", ")}` : "Dùng tất cả phương tiện"}
             />
-            <SummaryCard label="Tổng quãng đường" value={formatKm(plan.total_distance_km)} detail="Cộng quãng đường các tuyến" />
-            <SummaryCard label="Tuyến dài nhất" value={formatMinutes(plan.longest_duration_min)} detail={`Khoảng ${formatDuration(plan.longest_duration_min)}`} />
-            <SummaryCard label="Tổng tải" value={formatKg(plan.total_load_kg)} detail="Cộng nhu cầu các cửa hàng được giao" />
+            <SummaryCard label="Tổng quãng đường" icon="map" value={formatKm(plan.total_distance_km)} detail="Cộng quãng đường các tuyến" />
+            <SummaryCard label="Tuyến dài nhất" icon="clock" value={formatMinutes(plan.longest_duration_min)} detail={`Khoảng ${formatDuration(plan.longest_duration_min)}`} />
+            <SummaryCard label="Tổng tải" icon="scale" value={formatKg(plan.total_load_kg)} detail="Cộng nhu cầu các cửa hàng được giao" />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="space-y-2">
               <RouteMap plan={plan} selected={selected} onSelect={toggle} />
               <p className="text-xs text-slate-500">
                 Đường trên bản đồ nối thẳng các điểm theo thứ tự giao, không phải đường đi thực tế. Bấm vào một tuyến để làm nổi bật.
               </p>
             </div>
-            <div className="space-y-4">
+            {/* On wide screens the route list is as tall as the map and scrolls inside itself. */}
+            <div className="space-y-3 lg:max-h-140 lg:overflow-y-auto lg:pr-1">
               {plan.routes.map((route, index) => (
                 <RouteCard key={route.route_id} route={route} index={index} warehouse={plan.warehouse.code} active={selected === route.route_id} onSelect={() => toggle(route.route_id)} />
               ))}
             </div>
           </div>
 
-          <section className="rounded-xl bg-white p-6 text-sm text-slate-600 shadow-sm ring-1 ring-slate-200">
-            <h2 className="mb-2 text-base font-semibold text-slate-900">Cách tính (BRULE02)</h2>
-            <ul className="list-disc space-y-1 pl-5">
-              <li>Quãng đường giữa hai điểm = khoảng cách đường chim bay (Haversine) × {plan.method.road_factor.toLocaleString("vi-VN")}. Đây là ước lượng quy đổi để so sánh các phương án, không phải quãng đường đường bộ đo thực tế.</li>
-              <li>Thời gian tuyến = quãng đường ÷ {plan.method.average_speed_kmh.toLocaleString("vi-VN")} km/h + {plan.method.service_minutes_per_store.toLocaleString("vi-VN")} phút × số cửa hàng.</li>
-              <li>Mỗi tuyến xuất phát và quay về kho, mỗi cửa hàng thuộc đúng một tuyến, tải không vượt tải trọng xe (BRULE01).</li>
-              <li>Solver ưu tiên tổng quãng đường ngắn, kèm hệ số cân bằng: 1 phút ở tuyến dài nhất tương đương {plan.method.balance_metres_per_minute} m tổng quãng đường (giả định demo).</li>
-            </ul>
-          </section>
+          <ConfirmPanel plan={plan} canConfirm={canOptimise} latestKey={LATEST_KEY} />
+
+          {/* Only the Coordinator (F2 "Sửa") adjusts; every role allowed on this page compares the versions. */}
+          {canOptimise && <AdjustmentPanel key={plan.plan_id} plan={plan} latestKey={LATEST_KEY} />}
+          <VersionsPanel planId={plan.plan_id} warehouse={plan.warehouse.code} />
         </>
       )}
     </div>

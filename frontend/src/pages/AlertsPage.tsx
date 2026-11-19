@@ -6,9 +6,10 @@ import ResolveDialog from "../components/alerts/ResolveDialog";
 import StatusBadge from "../components/telemetry/StatusBadge";
 import { api, ApiError } from "../lib/api";
 import { canProcessAlerts, receivesEscalations } from "../lib/alerts";
-import { formatTemperature, formatTime, formatTimestamp } from "../lib/format";
+import { formatTemperature, formatTime, formatTimestamp, personName } from "../lib/format";
 import { useSession } from "../lib/session";
 import type { Alert, AlertStatus } from "../lib/types";
+import Icon, { IconTile, PageHeading } from "../components/Icon";
 
 const REFRESH_MS = 5000;
 
@@ -75,12 +76,14 @@ function AlertRow({ alert, now, canProcess, onAcknowledge, onResolve, busy }: {
         {alert.related_alert_code && <span className="text-xs text-slate-500">Nâng mức từ {alert.related_alert_code}</span>}
         <span className="ml-auto flex gap-2">
           {canProcess && alert.status === "Mới" && (
-            <button type="button" disabled={busy} onClick={onAcknowledge} className="rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+            <button type="button" disabled={busy} onClick={onAcknowledge} className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+              <Icon name="check" className="size-4" />
               Xác nhận
             </button>
           )}
           {canProcess && alert.status === "Đã xác nhận" && (
-            <button type="button" onClick={onResolve} className="rounded-lg border border-teal-700 px-3 py-1.5 text-sm font-semibold text-teal-800 hover:bg-teal-50">
+            <button type="button" onClick={onResolve} className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 px-3 py-1.5 text-sm font-semibold text-teal-800 hover:bg-teal-50">
+              <Icon name="pencil" className="size-4" />
               Ghi kết quả xử lý
             </button>
           )}
@@ -102,15 +105,15 @@ function AlertRow({ alert, now, canProcess, onAcknowledge, onResolve, busy }: {
       ))}
       {alert.level === "Critical" && (
         <p className="text-xs text-slate-500">
-          {alert.driver_ack_at ? `Tài xế đã nhận thông báo: ${alert.driver_ack_by_name} lúc ${formatTimestamp(alert.driver_ack_at)}` : "Tài xế chưa xác nhận đã nhận thông báo (hoặc chuyến chưa có tài xế)"}
+          {alert.driver_ack_at ? `Tài xế đã nhận thông báo: ${personName(alert.driver_ack_by_name)} lúc ${formatTimestamp(alert.driver_ack_at)}` : "Tài xế chưa xác nhận đã nhận thông báo (hoặc chuyến chưa có tài xế)"}
         </p>
       )}
       {alert.acknowledged_at && (
-        <p className="text-xs text-slate-500">Xác nhận: {alert.acknowledged_by_name} lúc {formatTimestamp(alert.acknowledged_at)}</p>
+        <p className="text-xs text-slate-500">Xác nhận: {personName(alert.acknowledged_by_name)} lúc {formatTimestamp(alert.acknowledged_at)}</p>
       )}
       {alert.handled_at && (
         <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
-          <p className="text-xs text-slate-500">Xử lý: {alert.handled_by_name} lúc {formatTimestamp(alert.handled_at)}</p>
+          <p className="text-xs text-slate-500">Xử lý: {personName(alert.handled_by_name)} lúc {formatTimestamp(alert.handled_at)}</p>
           <p><span className="font-medium">Hành động:</span> {alert.action_taken}</p>
           {alert.handling_note && <p><span className="font-medium">Nội dung:</span> {alert.handling_note}</p>}
         </div>
@@ -173,14 +176,11 @@ export default function AlertsPage() {
   const cardProps = { now, canProcess, busy: acknowledge.isPending ? acknowledge.variables?.alert_code ?? null : null, onAcknowledge: (a: Alert) => acknowledge.mutate(a), onResolve: (a: Alert) => setResolving(a) };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Cảnh báo nhiệt độ</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Cảnh báo được tạo khi trạng thái nhiệt độ của chuyến chuyển sang Warning hoặc Critical. Trạng thái xử lý đi theo thứ tự
-          Mới → Đã xác nhận → Đã xử lý; cảnh báo Critical phải được xác nhận trong 10 phút (BRULE08). Tự cập nhật mỗi 5 giây.
-        </p>
-      </div>
+    <div className="mx-auto max-w-360 space-y-5">
+      <PageHeading icon="bell" title={<>Cảnh báo nhiệt độ</>}>
+        Cảnh báo được tạo khi trạng thái nhiệt độ của chuyến chuyển sang Warning hoặc Critical. Trạng thái xử lý đi theo thứ tự
+          Mới → Đã xác nhận → Đã xử lý; cảnh báo Critical phải được xác nhận trong 10 phút. Tự cập nhật mỗi 5 giây.
+      </PageHeading>
 
       {message && (
         <p role={message.ok ? "status" : "alert"} className={`rounded-lg px-4 py-3 text-sm ${message.ok ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-800"}`}>{message.text}</p>
@@ -189,7 +189,7 @@ export default function AlertsPage() {
 
       {manager && (
         <section aria-labelledby="escalations-title" className="space-y-3">
-          <h2 id="escalations-title" className="text-base font-semibold text-slate-900">Critical quá hạn xác nhận ({pendingEscalations.length})</h2>
+          <h2 id="escalations-title" className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="alert" size="sm" />Critical quá hạn xác nhận ({pendingEscalations.length})</h2>
           {pendingEscalations.length === 0 ? (
             <p className="rounded-xl bg-white px-4 py-3 text-sm text-slate-500 shadow-sm ring-1 ring-slate-200">Không có cảnh báo Critical nào đang quá hạn xác nhận.</p>
           ) : (

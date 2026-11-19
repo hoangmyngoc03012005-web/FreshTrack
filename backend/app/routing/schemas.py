@@ -155,3 +155,7 @@ class TripOut(BaseModel):
     confirmed_at: datetime
     confirmed_by: str
     driver: TripDriverOut | None = None  # FR17 (P2.6): the driver assigned to the trip
+    # Operational status (Step 13): "Đã chốt" (not started) -> "Đang giao" -> "Hoàn thành", set by the driver.
+    progress: str = "Đã chốt"
+    started_at: datetime | None = None
+    completed_at: datetime | None = None

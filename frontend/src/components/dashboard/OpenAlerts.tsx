@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { formatTemperature, formatTime, formatTimestamp } from "../../lib/format";
 import type { AlertStatus, DashboardAlert } from "../../lib/types";
 import { AlertKindBadge, NoDataNote } from "../alerts/NoData";
+import { IconTile } from "../Icon";
 
 /** Handling status shown apart from the temperature colours (same look as the alerts page). */
 const HANDLING: Record<AlertStatus, { icon: string; style: string }> = {
@@ -51,7 +52,7 @@ export default function OpenAlerts({ alerts, tripCode, otherShifts, onClear }: {
   return (
     <section aria-labelledby="open-alerts-title" className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <h2 id="open-alerts-title" className="text-base font-semibold text-slate-900">
+        <h2 id="open-alerts-title" className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="bell" size="sm" />
           Cảnh báo đang mở {tripCode ? `của chuyến ${tripCode}` : "của ca"} ({shown.length})
         </h2>
         <span className="flex items-center gap-3 text-sm">

@@ -98,6 +98,54 @@ def upgrade(engine: Engine) -> list[str]:
         if "alerts" in set(inspect(connection).get_table_names()):
             done += _add_connection_lost_index(connection)
             done += _add_driver_ack_columns(connection)
+        if {"trips", "trip_drivers", "trip_progress"} <= set(inspect(connection).get_table_names()):
+            done += _install_trip_rules(connection)
+    return done
+
+
+# Driver assignment and trip progress (Step 13). The trip_progress table itself is created by create_all.
+# These triggers only act on new writes, so rows stored before this step are never touched or rejected.
+_ONE_TRIP_PER_SHIFT = "Tài xế đã được giao một chuyến khác trong cùng ca."
+_START_BY_DRIVER = "Chỉ tài xế được giao chuyến mới bắt đầu được chuyến, và chuyến phải bắt đầu trước khi hoàn thành."
+_PROGRESS_LOCKED = "Trạng thái chuyến chỉ đi theo Đã chốt -> Đang giao -> Hoàn thành, không sửa hay quay lại."
+_TRIP_RULE_TRIGGERS = {
+    # One trip per driver per shift, also when two assignments arrive at the same moment (SQLite runs
+    # writes one at a time, so the second insert sees the first).
+    "trg_trip_drivers_one_per_shift": (
+        "BEFORE INSERT ON trip_drivers",
+        "EXISTS (SELECT 1 FROM trip_drivers d JOIN trips t ON t.trip_code = d.trip_code "
+        "JOIN trips n ON n.trip_code = NEW.trip_code "
+        "WHERE d.driver_user_id = NEW.driver_user_id AND t.shift_date = n.shift_date)",
+        _ONE_TRIP_PER_SHIFT,
+    ),
+    # Started only by the assigned driver, and never inserted as already completed (no skipped step).
+    "trg_trip_progress_start_by_driver": (
+        "BEFORE INSERT ON trip_progress",
+        "NEW.completed_at IS NOT NULL OR NEW.completed_by IS NOT NULL OR NOT EXISTS "
+        "(SELECT 1 FROM trip_drivers d WHERE d.trip_code = NEW.trip_code AND d.driver_user_id = NEW.started_by)",
+        _START_BY_DRIVER,
+    ),
+    # Completed once, by the driver who started it; the start and a completed row never change.
+    "trg_trip_progress_update_rules": (
+        "BEFORE UPDATE ON trip_progress",
+        "OLD.completed_at IS NOT NULL OR NEW.trip_code IS NOT OLD.trip_code OR NEW.started_at IS NOT OLD.started_at "
+        "OR NEW.started_by IS NOT OLD.started_by OR NEW.completed_at IS NULL "
+        "OR NEW.completed_by IS NOT OLD.started_by",
+        _PROGRESS_LOCKED,
+    ),
+}
+
+
+def _install_trip_rules(connection) -> list[str]:
+    existing = {row[0] for row in connection.exec_driver_sql("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
+    done = []
+    for name, (event, condition, message) in _TRIP_RULE_TRIGGERS.items():
+        if name in existing:
+            continue
+        connection.exec_driver_sql(
+            f"CREATE TRIGGER {name} {event} FOR EACH ROW WHEN {condition} BEGIN SELECT RAISE(ABORT, '{message}'); END"
+        )
+        done.append(name)
     return done
 
 

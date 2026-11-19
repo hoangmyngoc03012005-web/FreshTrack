@@ -1,7 +1,7 @@
 """US15 / FR17 (Step 11.3): the driver sees their own trip and receives Critical alert notifications.
 
 Approved scope: the Coordinator assigns a driver to a confirmed trip once (P2.6; changing it is not
-specified: 409; no limit on trips per driver). A driver sees only their trips (AC 15-1, TC28) and any
+specified: 409; since Step 13 at most one trip per driver per shift, see test_trip_assignment_progress.py). A driver sees only their trips (AC 15-1, TC28) and any
 other trip is hidden (AC 15-3). Notifications are Critical alerts only (BRULE08, Data Dictionary 5.2.5 d)
 with a receipt button; the confirmation is stored on the alert (D7) and does not change the handling
 lifecycle. Route-adjustment notifications (part of AC 15-2 / TC29) depend on FR04/FR08 and are NOT built.
@@ -77,9 +77,12 @@ def test_only_accounts_with_the_driver_role_can_be_assigned(trips, login):
     assert login(COORDINATOR).put("/api/trips/CX20000101-XE01/driver", json={"driver_user_id": DRIVER_ID}).status_code == 404
 
 
-def test_one_driver_may_get_several_trips(trips, login):
-    for _, trip in items(trips)[:2]:
-        assert assign(login, trip, DRIVER_ID).status_code == 201
+def test_one_driver_gets_at_most_one_trip_per_shift(trips, login):
+    # Step 13 replaces the Step 11.3 rule "no limit on trips per driver" (approved change).
+    (_, first), (_, second), *_ = items(trips)
+    assert assign(login, first, DRIVER_ID).status_code == 201
+    refused = assign(login, second, DRIVER_ID)
+    assert refused.status_code == 409 and first in refused.json()["detail"]
 
 
 @pytest.mark.parametrize("user", [MONITOR, MANAGER, DRIVER, ADMIN])

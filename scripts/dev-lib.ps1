@@ -46,6 +46,28 @@ function Write-Fail([string]$Text) { Write-Host "  [LỖI]  $Text" -ForegroundCo
 function Get-ListenerPid([int]$Port) {
     $c = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($c) { return [int]$c.OwningProcess }
+    # Ngày 19/11/2026, trên máy Windows này, socket đang thực sự lắng nghe (backend 8000, MQTT 1884) bị báo
+    # State = 0 thay vì Listen (netstat cũng không liệt kê). Socket như vậy chỉ được coi là listener khi đủ cả 3 điều kiện:
+    #   1. gắn đúng cổng này và không có đầu bên kia (RemotePort 0): không nhận nhầm kết nối ra ngoài hay kết nối đã thiết lập;
+    #   2. mọi socket như vậy trên cổng này thuộc về DUY NHẤT một tiến trình;
+    #   3. kết nối TCP tới địa chỉ cục bộ của socket ở cổng này thành công (đóng ngay, không gửi dữ liệu).
+    $odd = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue |
+        Where-Object { $_.LocalPort -eq $Port -and $_.RemotePort -eq 0 -and [int]$_.State -eq 0 })
+    $owners = @($odd | ForEach-Object { [int]$_.OwningProcess } | Sort-Object -Unique)
+    if ($owners.Count -ne 1) { return $null }
+    foreach ($s in $odd) {
+        $ip = [Net.IPAddress]::Parse($s.LocalAddress)
+        if ($ip.Equals([Net.IPAddress]::Any)) { $ip = [Net.IPAddress]::Loopback }
+        elseif ($ip.Equals([Net.IPAddress]::IPv6Any)) { $ip = [Net.IPAddress]::IPv6Loopback }
+        $client = New-Object Net.Sockets.TcpClient($ip.AddressFamily)
+        try {
+            if ($client.ConnectAsync($ip, $Port).Wait(1000) -and $client.Connected) { return $owners[0] }
+        } catch {
+            # Bị từ chối hoặc lỗi kết nối: không có gì lắng nghe ở địa chỉ này.
+        } finally {
+            $client.Close()
+        }
+    }
     return $null
 }
 

@@ -30,7 +30,7 @@ export default function ResolveDialog({ alert, onClose, onDone }: { alert: Alert
     event.preventDefault();
     const problem = !action.trim()
       ? "Cần nhập hành động xử lý."
-      : critical && !note.trim() ? "Cảnh báo Critical chỉ được đóng khi đã ghi nội dung xử lý (BRULE08)." : null;
+      : critical && !note.trim() ? "Cảnh báo Critical chỉ được đóng khi đã ghi nội dung xử lý." : null;
     setError(problem);
     if (!problem) mutation.mutate();
   }

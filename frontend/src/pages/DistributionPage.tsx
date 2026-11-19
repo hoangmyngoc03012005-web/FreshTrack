@@ -7,6 +7,7 @@ import { api } from "../lib/api";
 import { formatCoordinate, formatKg } from "../lib/format";
 import { DEMAND_EDITOR_ROLE, levelOf, useSession } from "../lib/session";
 import type { Distribution, Store, Vehicle } from "../lib/types";
+import { IconTile, PageHeading, type IconName } from "../components/Icon";
 
 type Tab = "locations" | "vehicles" | "import";
 type Dialog =
@@ -16,16 +17,16 @@ type Dialog =
   | { type: "vehicle"; vehicle: Vehicle | null }
   | null;
 
-const TH = "px-6 py-3 font-semibold";
-const TD = "whitespace-nowrap px-6 py-3";
+const TH = "px-5 py-2.5 font-semibold";
+const TD = "whitespace-nowrap px-5 py-2.5";
 const PRIMARY = "rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800";
 const SECONDARY = "rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100";
 const ROW_ACTION = "rounded-lg px-3 py-1.5 text-sm font-medium text-teal-700 transition-colors hover:bg-teal-50";
 
-function SummaryCard({ label, value, detail }: { label: string; value: ReactNode; detail: ReactNode }) {
+function SummaryCard({ label, value, detail, icon }: { label: string; value: ReactNode; detail: ReactNode; icon: IconName }) {
   return (
-    <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-      <p className="text-sm text-slate-500">{label}</p>
+    <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <p className="flex items-center justify-between gap-3 text-sm text-slate-500">{label}<IconTile name={icon} size="sm" /></p>
       <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
       <p className="mt-1 text-sm text-slate-500">{detail}</p>
     </div>
@@ -36,7 +37,7 @@ function Table({ headers, children }: { headers: string[]; children: ReactNode }
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <thead className="border-y border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
           <tr>
             {headers.map((header) => (
               <th key={header} scope="col" className={TH}>{header || <span className="sr-only">Thao tác</span>}</th>
@@ -77,11 +78,10 @@ export default function DistributionPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Dữ liệu phân phối</h1>
-        <p className="mt-1 text-sm text-slate-500">Kho trung tâm, cửa hàng, nhu cầu và phương tiện dùng làm đầu vào cho lập tuyến.</p>
-      </div>
+    <div className="mx-auto max-w-360 space-y-5">
+      <PageHeading icon="database" title={<>Dữ liệu phân phối</>}>
+        Kho trung tâm, cửa hàng, nhu cầu và phương tiện dùng làm đầu vào cho lập tuyến.
+      </PageHeading>
 
       {!canEditData && (
         <p className="rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-900">Vai trò của bạn chỉ được xem dữ liệu phân phối.</p>
@@ -97,13 +97,13 @@ export default function DistributionPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCard
-              label="Kho trung tâm"
+              label="Kho trung tâm" icon="warehouse"
               value={data.warehouse?.warehouse_code ?? "Chưa có"}
               detail={data.warehouse ? `${formatCoordinate(data.warehouse.latitude)}, ${formatCoordinate(data.warehouse.longitude)}` : "Cần nhập kho trung tâm"}
             />
-            <SummaryCard label="Cửa hàng" value={data.stores.length} detail={`${withDemand}/${data.stores.length} đã có nhu cầu`} />
-            <SummaryCard label="Tổng nhu cầu" value={formatKg(totalDemand)} detail="Cộng nhu cầu các cửa hàng" />
-            <SummaryCard label="Phương tiện" value={data.vehicles.length} detail={`Tổng tải trọng ${formatKg(totalCapacity)}`} />
+            <SummaryCard label="Cửa hàng" icon="store" value={data.stores.length} detail={`${withDemand}/${data.stores.length} đã có nhu cầu`} />
+            <SummaryCard label="Tổng nhu cầu" icon="package" value={formatKg(totalDemand)} detail="Cộng nhu cầu các cửa hàng" />
+            <SummaryCard label="Phương tiện" icon="truck" value={data.vehicles.length} detail={`Tổng tải trọng ${formatKg(totalCapacity)}`} />
           </div>
 
           <div role="tablist" aria-label="Nhóm dữ liệu" className="flex gap-1 overflow-x-auto border-b border-slate-200">
@@ -123,8 +123,8 @@ export default function DistributionPage() {
 
           {tab === "locations" && (
             <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-6 pb-4">
-                <h2 className="text-base font-semibold text-slate-900">Kho trung tâm và {data.stores.length} cửa hàng</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+                <h2 className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="store" size="sm" />Kho trung tâm và {data.stores.length} cửa hàng</h2>
                 {canEditData && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className={SECONDARY} onClick={() => open({ type: "warehouse" })}>
@@ -146,7 +146,7 @@ export default function DistributionPage() {
                   </tr>
                 )}
                 {data.stores.map((store) => (
-                  <tr key={store.store_code} className="border-t border-slate-200">
+                  <tr key={store.store_code} className="border-t border-slate-200 hover:bg-slate-50/70">
                     <td className={`${TD} font-medium text-slate-900`}>{store.store_code}</td>
                     <td className={`${TD} text-slate-600`}>Cửa hàng</td>
                     <td className={`${TD} tabular-nums`}>{formatCoordinate(store.latitude)}</td>
@@ -166,13 +166,13 @@ export default function DistributionPage() {
 
           {tab === "vehicles" && (
             <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-6 pb-4">
-                <h2 className="text-base font-semibold text-slate-900">{data.vehicles.length} phương tiện</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+                <h2 className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="truck" size="sm" />{data.vehicles.length} phương tiện</h2>
                 {canEditData && <button type="button" className={PRIMARY} onClick={() => open({ type: "vehicle", vehicle: null })}>Thêm xe</button>}
               </div>
               <Table headers={["Mã xe", "Tải trọng", ""]}>
                 {data.vehicles.map((vehicle) => (
-                  <tr key={vehicle.vehicle_code} className="border-t border-slate-200">
+                  <tr key={vehicle.vehicle_code} className="border-t border-slate-200 hover:bg-slate-50/70">
                     <td className={`${TD} font-medium text-slate-900`}>{vehicle.vehicle_code}</td>
                     <td className={`${TD} tabular-nums`}>{formatKg(vehicle.capacity_kg)}</td>
                     <td className={`${TD} text-right`}>

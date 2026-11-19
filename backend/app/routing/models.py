@@ -157,8 +157,10 @@ class TripDriver(Base):
 
     The Coordinator assigns a user whose role is Tài xế to a confirmed trip; P2.6 records it before the
     route is sent to the driver. Kept in its own table so the locked trip rows (FR05) are never updated.
-    Approved for Step 11.3: a trip is assigned once (changing the driver is not specified: 409); a
-    driver may have any number of trips. Route-adjustment confirmation fields belong to FR04/FR08.
+    Approved for Step 11.3: a trip is assigned once (changing the driver is not specified: 409).
+    A driver takes at most one trip per shift ("ca" = shift_date): checked by the API and, for concurrent
+    requests, by the trigger trg_trip_drivers_one_per_shift (migrations.py). Trips on other shifts are allowed,
+    and a driver is not tied to a vehicle. Route-adjustment confirmation fields belong to FR04/FR08.
     """
 
     __tablename__ = "trip_drivers"
@@ -167,3 +169,33 @@ class TripDriver(Base):
     driver_user_id: Mapped[str] = mapped_column(String(20), ForeignKey("users.user_id"))
     assigned_by: Mapped[str] = mapped_column(String(20), ForeignKey("users.user_id"))
     assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripProgressStatus(str, Enum):
+    """Operational status of a confirmed trip, derived from TripProgress: Đã chốt -> Đang giao -> Hoàn thành."""
+
+    NOT_STARTED = "Đã chốt"
+    IN_PROGRESS = "Đang giao"
+    COMPLETED = "Hoàn thành"
+
+
+class TripProgress(Base):
+    """When the assigned driver started and completed the trip (one row per started trip, none before).
+
+    Kept in its own table so the locked trip rows (FR05) are never updated. The row is inserted by "Bắt đầu
+    chuyến" and completed once by "Hoàn thành chuyến"; no step can be skipped or undone. Besides the API checks,
+    triggers (migrations.py) refuse a start by anyone but the assigned driver, any change after completion,
+    a change of the start, and deletion.
+    """
+
+    __tablename__ = "trip_progress"
+    __table_args__ = (
+        CheckConstraint("(completed_at IS NULL) = (completed_by IS NULL)", name="ck_trip_progress_completed_pair"),
+        CheckConstraint("completed_at IS NULL OR completed_at >= started_at", name="ck_trip_progress_order"),
+    )
+
+    trip_code: Mapped[str] = mapped_column(String(30), ForeignKey("trips.trip_code"), primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_by: Mapped[str] = mapped_column(String(20), ForeignKey("users.user_id"))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_by: Mapped[str | None] = mapped_column(String(20), ForeignKey("users.user_id"), nullable=True)

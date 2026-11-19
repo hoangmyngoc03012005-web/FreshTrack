@@ -5,6 +5,7 @@ import { api, ApiError } from "../../lib/api";
 import { formatKg, formatKm, formatMinutes } from "../../lib/format";
 import type { AdjustLayout, AdjustmentPreview, Plan } from "../../lib/types";
 import { versionsKey } from "./VersionsPanel";
+import { IconTile } from "../Icon";
 
 type Props = { plan: Plan; latestKey: unknown[] };
 
@@ -100,7 +101,7 @@ export default function AdjustmentPanel({ plan, latestKey }: Props) {
       <div className="space-y-2">
         {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
         <p className="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700">
-          Phương án {plan.plan_id} đã chốt nên không thể điều chỉnh tuyến (FR05).
+          Phương án {plan.plan_id} đã chốt nên không thể điều chỉnh tuyến.
         </p>
       </div>
     );
@@ -110,13 +111,13 @@ export default function AdjustmentPanel({ plan, latestKey }: Props) {
   const resultBy = new Map((result?.routes ?? []).map((r) => [r.vehicle_code, r]));
 
   return (
-    <section aria-labelledby="adjust-title" className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+    <section aria-labelledby="adjust-title" className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="adjust-title" className="text-base font-semibold text-slate-900">Điều chỉnh tuyến</h2>
+          <h2 id="adjust-title" className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="pencil" size="sm" />Điều chỉnh tuyến</h2>
           <p className="mt-1 text-sm text-slate-500">
             Đổi thứ tự điểm giao hoặc chuyển cửa hàng giữa các xe, xem trước kết quả do hệ thống tính rồi lưu thành bản đã điều chỉnh.
-            Tuyến vượt tải trọng không được lưu và không được chốt (BRULE01).
+            Tuyến vượt tải trọng không được lưu và không được chốt.
           </p>
         </div>
         <button type="button" onClick={() => { setOpen((v) => !v); setError(null); }} aria-expanded={open}

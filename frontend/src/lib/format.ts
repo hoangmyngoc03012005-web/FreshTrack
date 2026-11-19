@@ -44,3 +44,12 @@ export function parseDecimal(text: string): number {
 
 export const CODE_PATTERN = /^[A-Za-z0-9_-]{1,20}$/;
 export const CODE_HINT = "Mã chỉ gồm chữ không dấu, số, gạch ngang hoặc gạch dưới, tối đa 20 ký tự.";
+
+/**
+ * A person's name for display. The five seeded accounts are named "<role> Demo" (for example "Tài xế Demo"); the
+ * trailing " Demo" is dropped on screen only. The stored name, the username and the user id are never changed, and
+ * forms that edit the name keep showing the stored value.
+ */
+export function personName(name: string | null | undefined): string {
+  return (name ?? "").replace(/\s+Demo$/, "");
+}

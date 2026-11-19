@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { formatKg, formatKm, formatMinutes } from "../../lib/format";
 import type { PlanRoute, PlanVersion, PlanVersions } from "../../lib/types";
+import { IconTile } from "../Icon";
 
 export const versionsKey = (planId: string) => ["routing", "versions", planId];
 
@@ -51,8 +52,8 @@ export default function VersionsPanel({ planId, warehouse }: { planId: string; w
   const adjusted = byVehicle(data.adjusted);
 
   return (
-    <section aria-labelledby="versions-title" className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-      <h2 id="versions-title" className="text-base font-semibold text-slate-900">Phiên bản tuyến</h2>
+    <section aria-labelledby="versions-title" className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <h2 id="versions-title" className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="layers" size="sm" />Phiên bản tuyến</h2>
       <p className="mt-1 text-sm text-slate-600">
         Phiên bản hiệu lực: <strong data-testid="effective-version">{data.effective}</strong>
         {originalEffective && !data.adjusted && " (chưa có bản điều chỉnh)"}. Khi chốt, hệ thống tạo chuyến từ phiên bản hiệu lực.
@@ -75,11 +76,11 @@ export default function VersionsPanel({ planId, warehouse }: { planId: string; w
               return (
                 <tr key={vehicle} data-vehicle={vehicle}>
                   <th scope="row" className="py-2 pr-3 font-semibold text-slate-900">{vehicle}</th>
-                  <td className="py-2 pr-3 align-top">
+                  <td className="py-2.5 pr-3 align-top">
                     <p className="text-slate-800">{order(a, warehouse)}</p>
                     {a && <p className="text-xs tabular-nums text-slate-500">{formatKg(a.load_kg)} · {formatKm(a.distance_km)} · {formatMinutes(a.duration_min)}</p>}
                   </td>
-                  <td className="py-2 align-top">
+                  <td className="py-2.5 align-top">
                     {data.adjusted ? (
                       <>
                         <p className="text-slate-800">{order(b, warehouse)}</p>
@@ -96,8 +97,8 @@ export default function VersionsPanel({ planId, warehouse }: { planId: string; w
           <tfoot className="border-t border-slate-200 text-slate-700">
             <tr>
               <th scope="row" className="py-2 pr-3">Tổng</th>
-              <td className="py-2 pr-3"><Totals version={data.original} /></td>
-              <td className="py-2">{data.adjusted ? <Totals version={data.adjusted} /> : "—"}</td>
+              <td className="py-2.5 pr-3"><Totals version={data.original} /></td>
+              <td className="py-2.5">{data.adjusted ? <Totals version={data.adjusted} /> : "—"}</td>
             </tr>
           </tfoot>
         </table>

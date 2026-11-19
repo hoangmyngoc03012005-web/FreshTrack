@@ -164,11 +164,28 @@ def list_trips(shift_date: date | None = None, db: Session = Depends(get_db)) ->
 # --- P2.6 Assign the trip to a driver (FR17, Step 11.3) ------------------------------------------
 
 
+def _busy_trip(db: Session, driver_user_id: str, shift_date: date) -> str | None:
+    """The trip already assigned to this driver on this shift, if any (one trip per driver per shift)."""
+    return db.scalar(
+        select(TripDriver.trip_code).join(Trip, Trip.trip_code == TripDriver.trip_code)
+        .where(TripDriver.driver_user_id == driver_user_id, Trip.shift_date == shift_date)
+    )
+
+
+def _busy_message(driver: User, busy_trip: str, shift_date: date) -> str:
+    return (f"Tài xế {driver.display_name} ({driver.user_id}) đã được giao chuyến {busy_trip} trong ca ngày "
+            f"{shift_date:%d/%m/%Y}. Mỗi tài xế chỉ nhận 1 chuyến trong một ca.")
+
+
 @trips_router.get("/drivers", response_model=list[DriverOptionOut], dependencies=[Depends(can_optimise)])
-def driver_options(db: Session = Depends(get_db)) -> list[DriverOptionOut]:
-    """Accounts with the Tài xế role (D8), for the Coordinator's assignment."""
-    users = db.scalars(select(User).where(User.role == Role.DRIVER).order_by(User.user_id))
-    return [DriverOptionOut(user_id=u.user_id, display_name=u.display_name) for u in users]
+def driver_options(shift_date: date | None = None, db: Session = Depends(get_db)) -> list[DriverOptionOut]:
+    """Accounts with the Tài xế role (D8), for the Coordinator's assignment. With shift_date, only the drivers
+    still available on that shift (no trip assigned to them on it); drivers busy on other shifts stay listed."""
+    query = select(User).where(User.role == Role.DRIVER).order_by(User.user_id)
+    if shift_date is not None:
+        busy = select(TripDriver.driver_user_id).join(Trip, Trip.trip_code == TripDriver.trip_code).where(Trip.shift_date == shift_date)
+        query = query.where(User.user_id.not_in(busy))
+    return [DriverOptionOut(user_id=u.user_id, display_name=u.display_name) for u in db.scalars(query)]
 
 
 @trips_router.put("/{trip_code}/driver", response_model=TripOut, status_code=status.HTTP_201_CREATED)
@@ -180,15 +197,23 @@ def assign_driver(trip_code: str, body: AssignDriverIn, user: User = Depends(can
     driver = db.get(User, body.driver_user_id)
     if driver is None or driver.role != Role.DRIVER:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Tài khoản được chọn không có vai trò Tài xế.")
+    already_assigned = f"Chuyến {trip_code} đã được giao cho tài xế; việc đổi tài xế chưa được đặc tả."
     if db.get(TripDriver, trip_code) is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT,
-                            f"Chuyến {trip_code} đã được giao cho tài xế; việc đổi tài xế chưa được đặc tả.")
+        raise HTTPException(status.HTTP_409_CONFLICT, already_assigned)
+    busy = _busy_trip(db, driver.user_id, trip.shift_date)
+    if busy:
+        raise HTTPException(status.HTTP_409_CONFLICT, _busy_message(driver, busy, trip.shift_date))
     db.add(TripDriver(trip_code=trip_code, driver_user_id=driver.user_id, assigned_by=user.user_id,
                       assigned_at=datetime.now(UTC)))
     try:
         db.commit()
-    except IntegrityError:  # assigned by someone else at the same moment
+    except IntegrityError:
+        # A concurrent request won: this trip was assigned meanwhile (primary key), or this driver received
+        # another trip of the shift meanwhile (trigger trg_trip_drivers_one_per_shift). Nothing was stored.
         db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT,
-                            f"Chuyến {trip_code} đã được giao cho tài xế; việc đổi tài xế chưa được đặc tả.") from None
+        if db.get(TripDriver, trip_code) is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, already_assigned) from None
+        busy = _busy_trip(db, driver.user_id, trip.shift_date)
+        raise HTTPException(status.HTTP_409_CONFLICT, _busy_message(driver, busy, trip.shift_date) if busy
+                            else "Không thể giao chuyến vì dữ liệu vừa thay đổi. Không có thay đổi nào được lưu.") from None
     return trip_out(db, trip)

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import { apiUpload, ApiError } from "../../lib/api";
 import type { ImportResult } from "../../lib/types";
+import Icon from "../Icon";
 
 export type ImportOption = { kind: string; label: string; columns: string; example: string };
 
@@ -49,7 +50,7 @@ export default function ImportPanel({ kinds, onImported }: { kinds: string[]; on
 
   return (
     <div className="space-y-6">
-      <form onSubmit={submit} className="space-y-5 rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <form onSubmit={submit} className="space-y-5 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-slate-700">Loại dữ liệu</legend>
           <div className="flex flex-wrap gap-2">
@@ -69,7 +70,8 @@ export default function ImportPanel({ kinds, onImported }: { kinds: string[]; on
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-within:ring-2 focus-within:ring-teal-600/25">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-within:ring-2 focus-within:ring-teal-600/25">
+            <Icon name="upload" className="size-4" />
             Chọn file CSV
             <input key={inputKey} type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null); }} className="sr-only" />
           </label>
@@ -83,7 +85,7 @@ export default function ImportPanel({ kinds, onImported }: { kinds: string[]; on
 
       {result && (
         <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200" aria-live="polite">
-          <div className="flex flex-wrap gap-3 p-6 pb-4">
+          <div className="flex flex-wrap gap-3 px-5 pb-3 pt-4">
             <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">Đã lưu {result.saved} bản ghi</span>
             <span className={`rounded-full px-3 py-1 text-sm font-semibold ${result.rejected.length ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"}`}>
               Từ chối {result.rejected.length} bản ghi
@@ -92,19 +94,19 @@ export default function ImportPanel({ kinds, onImported }: { kinds: string[]; on
           {result.rejected.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <thead className="border-y border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                   <tr>
-                    <th scope="col" className="px-6 py-3 font-semibold">Dòng</th>
-                    <th scope="col" className="px-6 py-3 font-semibold">Lý do</th>
-                    <th scope="col" className="px-6 py-3 font-semibold">Chi tiết</th>
+                    <th scope="col" className="px-5 py-3 font-semibold">Dòng</th>
+                    <th scope="col" className="px-5 py-3 font-semibold">Lý do</th>
+                    <th scope="col" className="px-5 py-3 font-semibold">Chi tiết</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.rejected.map((row) => (
-                    <tr key={row.line} className="border-t border-slate-200">
-                      <td className="px-6 py-3 font-medium text-slate-900">{row.line}</td>
-                      <td className="px-6 py-3"><span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800">{row.reason}</span></td>
-                      <td className="px-6 py-3 text-slate-700">{row.detail}</td>
+                    <tr key={row.line} className="border-t border-slate-200 hover:bg-slate-50/70">
+                      <td className="px-5 py-2.5 font-medium text-slate-900">{row.line}</td>
+                      <td className="px-5 py-2.5"><span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800">{row.reason}</span></td>
+                      <td className="px-5 py-2.5 text-slate-700">{row.detail}</td>
                     </tr>
                   ))}
                 </tbody>

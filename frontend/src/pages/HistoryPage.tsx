@@ -5,8 +5,9 @@ import { AlertKindBadge, NoDataNote } from "../components/alerts/NoData";
 import StatusBadge from "../components/telemetry/StatusBadge";
 import TemperatureChart from "../components/telemetry/TemperatureChart";
 import { api } from "../lib/api";
-import { formatDate, formatTemperature } from "../lib/format";
+import { formatDate, formatTemperature, personName } from "../lib/format";
 import type { AlertStatus, HistoryAlert, HistoryOptions, HistoryReading, HistorySeries, Paged, Thresholds } from "../lib/types";
+import Icon, { IconTile, PageHeading } from "../components/Icon";
 
 const PAGE_SIZE = 200;
 const INPUT = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/25";
@@ -19,6 +20,14 @@ const vn = (iso: string | null) => (iso ? vnTime.format(new Date(iso)) : "—");
 
 type Filter = { vehicle: string; trip: string; from: string; to: string };
 const EMPTY: Filter = { vehicle: "", trip: "", from: "", to: "" };
+
+/** The current moment as a datetime-local value in Vietnam time ("2026-11-13T08:00:05"), the zone of the filter. */
+function nowInVietnam(): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+}
 
 /** datetime-local "2026-11-13T08:00" (Vietnam time) -> "2026-11-13T08:00:00+07:00". */
 const toInstant = (local: string) => (local ? `${local.length === 16 ? `${local}:00` : local}+07:00` : "");
@@ -65,6 +74,8 @@ export default function HistoryPage() {
   const [form, setForm] = useState<Filter>(EMPTY);
   const [applied, setApplied] = useState<Filter | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  // Upper limit of "Đến trước": now, refreshed whenever the picker is opened or focused (never a fixed date).
+  const [maxTo, setMaxTo] = useState(nowInVietnam);
   const [readingPage, setReadingPage] = useState(1);
   const [alertPage, setAlertPage] = useState(1);
 
@@ -98,6 +109,10 @@ export default function HistoryPage() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (form.to && toInstant(form.to) > toInstant(nowInVietnam())) {
+      setFormError("Thời điểm “Đến trước” không được vượt quá thời điểm hiện tại.");
+      return;
+    }
     if (form.from && form.to && toInstant(form.from) >= toInstant(form.to)) {
       setFormError("Thời điểm bắt đầu phải trước thời điểm kết thúc.");
       return;
@@ -117,13 +132,10 @@ export default function HistoryPage() {
   const chartMatches = series.data && readings.data && series.data.total === readings.data.total;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Tra cứu lịch sử</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Lịch sử nhiệt độ và cảnh báo đã lưu, lọc theo xe, chuyến và khoảng thời gian. Thời gian theo giờ Việt Nam (UTC+7).
-        </p>
-      </div>
+    <div className="mx-auto max-w-360 space-y-5">
+      <PageHeading icon="history" title={<>Tra cứu lịch sử</>}>
+        Lịch sử nhiệt độ và cảnh báo đã lưu, lọc theo xe, chuyến và khoảng thời gian. Thời gian theo giờ Việt Nam (UTC+7).
+      </PageHeading>
 
       <form onSubmit={submit} noValidate aria-label="Bộ lọc tra cứu" className="grid gap-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-[1fr_1.4fr_1fr_1fr_auto]">
         <div>
@@ -147,15 +159,16 @@ export default function HistoryPage() {
         </div>
         <div>
           <label htmlFor="h-to" className="mb-1 block text-sm font-medium text-slate-700">Đến trước (không bao gồm)</label>
-          <input id="h-to" type="datetime-local" step="1" className={INPUT} value={form.to} onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))} />
+          <input id="h-to" type="datetime-local" step="1" className={INPUT} value={form.to} max={maxTo}
+            onFocus={() => setMaxTo(nowInVietnam())} onClick={() => setMaxTo(nowInVietnam())}
+            onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))} />
         </div>
         <div className="flex items-end gap-2">
-          <button type="submit" className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">Tra cứu</button>
+          <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"><Icon name="search" className="size-4" />Tra cứu</button>
           <button type="button" onClick={() => { setForm(EMPTY); setFormError(null); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">Xóa lọc</button>
         </div>
         {formError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 sm:col-span-2 lg:col-span-5">{formError}</p>}
         <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-5">
-          Khoảng thời gian dạng [Từ, Đến): bản ghi đúng mốc “Từ” được tính, đúng mốc “Đến” không được tính, nên hai khoảng liền nhau không bị trùng hay thiếu.
           Bản ghi nhiệt độ lọc theo thời điểm đo; cảnh báo lọc theo thời điểm phát sinh.
         </p>
       </form>
@@ -166,7 +179,7 @@ export default function HistoryPage() {
         <>
           <section aria-labelledby="h-readings" className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
             <div className="px-4 py-3">
-              <h2 id="h-readings" className="text-base font-semibold text-slate-900">
+              <h2 id="h-readings" className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="thermometer" size="sm" />
                 Lịch sử nhiệt độ{readings.data ? ` (${readings.data.total} bản ghi)` : ""}
               </h2>
             </div>
@@ -208,23 +221,23 @@ export default function HistoryPage() {
               <>
                 <div className="overflow-x-auto border-t border-slate-200">
                   <table className="w-full min-w-[36rem] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <thead className="border-y border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                       <tr>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Thời điểm đo</th>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Xe</th>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Chuyến</th>
-                        <th scope="col" className="px-4 py-2.5 text-right font-semibold">Nhiệt độ</th>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Trạng thái</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Thời điểm đo</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Xe</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Chuyến</th>
+                        <th scope="col" className="px-4 py-3 text-right font-semibold">Nhiệt độ</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
                       </tr>
                     </thead>
                     <tbody>
                       {readings.data.items.map((r) => (
                         <tr key={`${r.vehicle_code}-${r.recorded_at}`} className="border-t border-slate-200">
-                          <td className="whitespace-nowrap px-4 py-2 tabular-nums text-slate-700">{vn(r.recorded_at)}</td>
-                          <td className="px-4 py-2 text-slate-900">{r.vehicle_code}</td>
-                          <td className="whitespace-nowrap px-4 py-2 text-slate-600">{r.trip_code}</td>
-                          <td className="px-4 py-2 text-right font-medium tabular-nums text-slate-900">{formatTemperature(r.temperature_c)}</td>
-                          <td className="px-4 py-2"><StatusBadge status={r.status} /></td>
+                          <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-slate-700">{vn(r.recorded_at)}</td>
+                          <td className="px-4 py-2.5 text-slate-900">{r.vehicle_code}</td>
+                          <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">{r.trip_code}</td>
+                          <td className="px-4 py-2.5 text-right font-medium tabular-nums text-slate-900">{formatTemperature(r.temperature_c)}</td>
+                          <td className="px-4 py-2.5"><StatusBadge status={r.status} /></td>
                         </tr>
                       ))}
                     </tbody>
@@ -237,7 +250,7 @@ export default function HistoryPage() {
 
           <section aria-labelledby="h-alerts" className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
             <div className="px-4 py-3">
-              <h2 id="h-alerts" className="text-base font-semibold text-slate-900">Lịch sử cảnh báo{alerts.data ? ` (${alerts.data.total})` : ""}</h2>
+              <h2 id="h-alerts" className="flex items-center gap-3 text-base font-semibold text-slate-900"><IconTile name="bell" size="sm" />Lịch sử cảnh báo{alerts.data ? ` (${alerts.data.total})` : ""}</h2>
             </div>
             {alerts.isError && <Problem error={alerts.error} />}
             {alerts.isPending && <p className="px-4 pb-4 text-sm text-slate-500">Đang tải…</p>}
@@ -248,19 +261,19 @@ export default function HistoryPage() {
               <>
                 <div className="overflow-x-auto border-t border-slate-200">
                   <table className="w-full min-w-[56rem] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <thead className="border-y border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                       <tr>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Cảnh báo</th>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Xe · chuyến</th>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Phát sinh</th>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Trạng thái xử lý</th>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Xác nhận</th>
-                        <th scope="col" className="px-4 py-2.5 font-semibold">Xử lý</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Cảnh báo</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Xe · chuyến</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Phát sinh</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Trạng thái xử lý</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Xác nhận</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Xử lý</th>
                       </tr>
                     </thead>
                     <tbody>
                       {alerts.data.items.map((a) => (
-                        <tr key={a.alert_code} className="border-t border-slate-200 align-top">
+                        <tr key={a.alert_code} className="border-t border-slate-200 align-top hover:bg-slate-50/70">
                           <td className="px-4 py-2.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-semibold text-slate-900">{a.alert_code}</span>
@@ -285,11 +298,11 @@ export default function HistoryPage() {
                               <span aria-hidden="true">{HANDLING[a.status].icon}</span>{a.status}
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 text-xs text-slate-700">{a.acknowledged_at ? <>{a.acknowledged_by_name}<br />{vn(a.acknowledged_at)}</> : "—"}</td>
+                          <td className="px-4 py-2.5 text-xs text-slate-700">{a.acknowledged_at ? <>{personName(a.acknowledged_by_name)}<br />{vn(a.acknowledged_at)}</> : "—"}</td>
                           <td className="max-w-xs px-4 py-2.5 text-xs text-slate-700">
                             {a.handled_at ? (
                               <>
-                                {a.handled_by_name} · {vn(a.handled_at)}
+                                {personName(a.handled_by_name)} · {vn(a.handled_at)}
                                 <p className="mt-1"><span className="font-medium">Hành động:</span> {a.action_taken}</p>
                                 {a.handling_note && <p><span className="font-medium">Nội dung:</span> {a.handling_note}</p>}
                               </>

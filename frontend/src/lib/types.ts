@@ -54,7 +54,12 @@ export type Trip = {
   confirmed_at: string;
   confirmed_by: string;
   driver?: TripDriver | null;
+  /** Operational status set by the assigned driver: Đã chốt (not started) -> Đang giao -> Hoàn thành. */
+  progress?: TripProgress;
+  started_at?: string | null;
+  completed_at?: string | null;
 };
+export type TripProgress = "Đã chốt" | "Đang giao" | "Hoàn thành";
 /** FR17 (P2.6): the driver assigned to a trip. */
 export type TripDriver = { user_id: string; display_name: string; assigned_at: string; assigned_by: string };
 export type DriverOption = { user_id: string; display_name: string };

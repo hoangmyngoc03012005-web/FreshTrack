@@ -9,7 +9,7 @@ export function AlertKindBadge({ type, level }: { type: string; level: "Warning"
   if (level) return <StatusBadge status={level} />;
   const style = STATUS_STYLE["No Data"];
   return (
-    <span title="Không nhận được bản ghi nhiệt độ hợp lệ trong ít nhất 3 phút (BRULE06)"
+    <span title="Không nhận được bản ghi nhiệt độ hợp lệ trong ít nhất 3 phút"
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${style.badge}`}>
       <span aria-hidden="true" style={{ color: style.mark }}>{style.icon}</span>
       {type === CONNECTION_LOST ? CONNECTION_LOST : type}

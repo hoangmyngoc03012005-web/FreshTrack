@@ -134,6 +134,9 @@ class Filters:
         self.trip_code = trip_code or None
         self.start = _instant(from_, "from")
         self.end = _instant(to, "to")
+        if self.end and self.end > datetime.now(UTC):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                "Thời điểm “Đến trước” không được vượt quá thời điểm hiện tại.")
         if self.start and self.end and self.start >= self.end:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Khoảng thời gian không hợp lệ: thời điểm bắt đầu phải trước thời điểm kết thúc.")
 

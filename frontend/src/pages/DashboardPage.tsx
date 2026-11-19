@@ -9,6 +9,7 @@ import StatusBadge from "../components/telemetry/StatusBadge";
 import { api } from "../lib/api";
 import { formatDate, formatTemperature, formatTime } from "../lib/format";
 import type { Dashboard } from "../lib/types";
+import { PageHeading } from "../components/Icon";
 
 const REFRESH_MS = 5000;
 
@@ -65,14 +66,11 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto max-w-360 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Tổng quan vận chuyển</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Bản đồ tuyến, nhiệt độ hiện tại của từng xe và cảnh báo đang mở trong một ca. Bản đồ thể hiện tuyến đã chốt, không phải vị trí GPS của xe.
-          </p>
-        </div>
+        <PageHeading icon="dashboard" title={<>Tổng quan vận chuyển</>}>
+          Bản đồ tuyến, nhiệt độ hiện tại của từng xe và cảnh báo đang mở trong một ca. Bản đồ thể hiện tuyến đã chốt, không phải vị trí GPS của xe.
+        </PageHeading>
         {data && data.shift_dates.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label htmlFor="shift" className="font-medium text-slate-700">Ca giao hàng</label>
@@ -127,7 +125,7 @@ export default function DashboardPage() {
               {trips.length === 0 ? (
                 <p className="rounded-xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm ring-1 ring-slate-200">Ca này không có chuyến giao hàng.</p>
               ) : (
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
                   <section aria-label="Bản đồ tuyến" className="min-w-0 space-y-2">
                     {mapPlan && <RouteMap plan={mapPlan} selected={current?.route_id ?? null} onSelect={selectRoute} />}
                     <p className="text-xs text-slate-500">Bấm vào một tuyến trên bản đồ hoặc một thẻ xe để xem nhiệt độ và cảnh báo của chuyến đó.</p>

@@ -9,7 +9,7 @@ from app.config import settings
 from app.routing.cvrp import BALANCE_METRES_PER_MINUTE
 from app.routing.metrics import AVERAGE_SPEED_KMH, ROAD_FACTOR, SERVICE_MINUTES_PER_STORE, travel_minutes
 from app.routing.adjustment import effective_routes, original_routes
-from app.routing.models import Route, RoutePlan, RouteVersion, Trip, TripDriver, TripStatus
+from app.routing.models import Route, RoutePlan, RouteVersion, Trip, TripDriver, TripProgress, TripProgressStatus, TripStatus
 from app.routing.schemas import (
     ConfirmationOut,
     MethodOut,
@@ -102,7 +102,14 @@ def _driver(db: Session, trip_code: str) -> TripDriverOut | None:
                          assigned_at=as_utc(assignment.assigned_at), assigned_by=_display_name(db, assignment.assigned_by))
 
 
+def progress_status(progress: TripProgress | None) -> TripProgressStatus:
+    if progress is None:
+        return TripProgressStatus.NOT_STARTED
+    return TripProgressStatus.COMPLETED if progress.completed_at is not None else TripProgressStatus.IN_PROGRESS
+
+
 def trip_out(db: Session, trip: Trip) -> TripOut:
+    progress = db.get(TripProgress, trip.trip_code)
     route = db.get(Route, trip.route_id)
     plan = db.get(RoutePlan, trip.plan_id)
     capacities = {v.vehicle_code: v.capacity_kg for v in plan.vehicles}
@@ -122,4 +129,7 @@ def trip_out(db: Session, trip: Trip) -> TripOut:
         confirmed_at=as_utc(plan.confirmation.confirmed_at),
         confirmed_by=_display_name(db, plan.confirmation.confirmed_by),
         driver=_driver(db, trip.trip_code),
+        progress=progress_status(progress).value,
+        started_at=as_utc(progress.started_at) if progress else None,
+        completed_at=as_utc(progress.completed_at) if progress and progress.completed_at else None,
     )

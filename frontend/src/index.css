@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --color-navy-950: #081a28;
+  --color-navy-900: #0b2233;
+  --color-navy-800: #123049;
+  --color-navy-700: #1b4361;
+}
+
+body {
+  @apply bg-slate-100 text-slate-800 antialiased;
+}
+
+dialog::backdrop {
+  background: rgb(8 26 40 / 0.55);
+}

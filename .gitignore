@@ -1,0 +1,60 @@
+# Môi trường và gói cài đặt (tạo lại bằng scripts\cai-dat-may-moi.ps1)
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+frontend/dist/
+
+# CSDL SQLite: mỗi máy tự tạo CSDL mới khi backend chạy lần đầu.
+# Không bao giờ đưa CSDL, bản sao lưu, WAL/SHM lên Git.
+database/*.db
+database/*.db-wal
+database/*.db-shm
+database/backups/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*-wal
+*-shm
+*-journal
+*.bak
+*.backup
+
+# Secrets do máy tự sinh: JWT secret, device key, mật khẩu MQTT
+database/.jwt_secret
+database/.device_key
+mqtt/
+credentials.env
+*.env
+.env
+.env.*
+!.env.example
+
+# Chứng chỉ và khóa riêng (được tạo trong %LOCALAPPDATA%\FreshTrack\certs, không nằm trong dự án)
+certs/
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+*.der
+*.csr
+
+# Log và file chạy tạm
+logs/
+*.log
+*.tmp
+
+# Tài liệu PDF của môn học và nhóm: không cần để chạy, có thể chứa thông tin cá nhân
+docs/**/*.pdf
+
+# Cấu hình cá nhân của máy và trình soạn thảo
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini
